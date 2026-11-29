@@ -11,5 +11,9 @@ urlpatterns = [
     path("auth/linkedtrust/redirect", RedirectView.as_view(), name="linkedtrust_start"),
     path("auth/linkedtrust/callback", auth.Callback.as_view(), name="linkedtrust_callback"),
     path("api/me/", views.MeView.as_view()),
-    path("api/items/", views.ItemsView.as_view()),
+    path("api/orgs/", views.OrgsView.as_view()),
+    path("api/orgs/<slug:slug>/", views.HQView.as_view()),
+    path("api/orgs/<slug:slug>/<str:kind>/", views.RowsView.as_view()),
+    path("api/orgs/<slug:slug>/<str:kind>/<int:pk>/", views.RowView.as_view()),
+    path("health/", views.health),
 ]

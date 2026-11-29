@@ -1,11 +1,14 @@
 # HQ
 
-A backend: a Django API for data no existing system holds, with its own web components that
-any dashboard can show. Made from [Cooperation-org/baobab](https://github.com/Cooperation-org/baobab); its rules are
-[CONTRACT.md](https://github.com/Cooperation-org/baobab/blob/main/CONTRACT.md).
+An org's headquarters: mission, vision and values (statements), principles, goals long and
+short, and measures that count anything (cases, hours, people), linked by URL to campaigns,
+epics and stories where they live. A baobab backend; any dashboard can show its web
+components. Design: `Internal/11-25-2026-hq-design.md` in the projects repo.
 
-`Item` in `api/models.py` and `<hq-items>` are the example. Replace them with what this
-backend owns and who may see it.
+Access: every member of an org reads all of its HQ. Admins and stewards edit the org's rows; a
+member edits their own goals. With `GOVKIT_BASE_URL` set, memberships and roles are copied
+from GovKit at each sign-in; without it, grant them by hand at `/admin/`. Made from [Cooperation-org/baobab](https://github.com/Cooperation-org/baobab); its rules are
+[CONTRACT.md](https://github.com/Cooperation-org/baobab/blob/main/CONTRACT.md).
 
 ## Run it
 
@@ -39,22 +42,26 @@ Endpoints, scopes and the flow: `trust_claim_backend/docs/sso-integration.md`.
 |---|---|
 | `/auth/login/?next=` | Sign in, then back to `next` (a URL on an origin in `EMBED_ORIGINS`) |
 | `/api/me/` | The signed-in person |
-| `/api/items/` | GET the person's items (`?limit=`), POST one (`X-Embed: 1`) |
-| `/static/embed/hq.js` | The web components: `<hq-items data-up="<this backend>" data-limit="5">` |
+| `/api/orgs/` | The orgs the signed-in person is a member of, with their role |
+| `/api/orgs/<slug>/` | Everything the org filled in: statements, principles, goals with measures and links |
+| `/api/orgs/<slug>/<kind>/` | POST a row (`X-Embed: 1`); kind: statements, principles, goals, measures, readings, links |
+| `/api/orgs/<slug>/<kind>/<id>/` | PATCH or DELETE one row |
+| `/health/` | `{"ok": true}` |
+| `/static/embed/hq.js` | `<hq-statements>`, `<hq-principles>`, `<hq-goals>`, each `data-up="<this backend>" data-org="<slug>"` |
 
 To show them on any dashboard, on the same registrable domain as this backend:
 
 1. Put the dashboard's origin in `EMBED_ORIGINS` here.
 2. On a dashboard made from the dashboard template: add this backend under Apps (API = this
    backend's URL, web components file = `<this backend>/static/embed/hq.js`) and a
-   card with `"app": "hq", "tag": "hq-items"`.
+   card with `"app": "hq", "tag": "hq-goals"`.
 3. On any other page (GovKit's dash, a Django template, plain HTML):
    ```html
-   <hq-items data-up="https://<this backend>"></hq-items>
+   <hq-goals data-up="https://<this backend>" data-org="<slug>"></hq-goals>
    <script src="https://<this backend>/static/embed/hq.js" defer></script>
    ```
    If that page sets a `Content-Security-Policy`, its `script-src` must allow this backend.
 
 ## Links
 
-`/api/items/`. Published link shapes never change (CONTRACT.md section 4).
+`/api/orgs/<slug>/`, `/api/orgs/<slug>/<kind>/<id>/`. Published link shapes never change (CONTRACT.md section 4).

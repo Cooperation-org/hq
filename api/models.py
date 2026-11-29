@@ -1,5 +1,5 @@
-"""This backend's data. `Item` is the example: replace it with what this backend owns.
-Who may see what is decided here, on this backend's own data."""
+"""HQ: an org's mission, vision, principles, goals and measures (the HQ design in the
+projects repo, Internal/11-25-2026-hq-design.md). Who may see what is decided in views.py."""
 
 from django.conf import settings
 from django.db import models
@@ -39,6 +39,28 @@ class Org(Sourced):
 
     def __str__(self):
         return self.name
+
+
+class Membership(Sourced):
+    """A person's place in an org here. With GovKit set (GOVKIT_BASE_URL), rows are copied
+    from GovKit at each sign-in and `source_of_truth` names GovKit; without it, an admin
+    grants them by hand (source_of_truth empty) and sign-in leaves those alone."""
+
+    class Role(models.TextChoices):
+        ADMIN = "admin"
+        STEWARD = "steward"
+        MEMBER = "member"
+
+    org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hq_memberships")
+    role = models.CharField(max_length=7, choices=Role.choices, default=Role.MEMBER)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["org", "user"], name="uniq_membership")]
+
+    @property
+    def edits_org(self):
+        return self.role in (self.Role.ADMIN, self.Role.STEWARD)
 
 
 class Words(Sourced):
@@ -144,11 +166,3 @@ class Link(Sourced):
 
     class Meta:
         ordering = ["rel", "id"]
-
-
-class Item(Sourced):
-    title = models.CharField(max_length=300)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-
-    class Meta:
-        ordering = ["-created_at"]

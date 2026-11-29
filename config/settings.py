@@ -95,6 +95,10 @@ LINKEDTRUST_CLIENT_SECRET = env("OIDC_CLIENT_SECRET")
 LINKEDTRUST_SCOPES = "openid email profile trust"
 LOGIN_URL = "/auth/login/"
 
+# --- GovKit holds org members and access levels. Unset: grant memberships by hand here. ---
+GOVKIT_BASE_URL = env("GOVKIT_BASE_URL", default="")
+GOVKIT_S2S_TOKEN = env("GOVKIT_S2S_TOKEN", default="")
+
 # --- Pages whose web components read this API with credentials (CONTRACT.md section 5) ---
 EMBED_ORIGINS = env.list("EMBED_ORIGINS", default=[])
 CORS_ALLOWED_ORIGINS = EMBED_ORIGINS

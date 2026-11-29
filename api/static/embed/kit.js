@@ -43,6 +43,19 @@
         });
     }
 
+    // PATCH (body) or DELETE (body null) one row. Rejects on anything but 2xx.
+    function send(host, method, path, body) {
+      return fetch(up(host) + path, {
+        method: method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Embed': '1' },
+        body: body == null ? undefined : JSON.stringify(body),
+      }).then(function (response) {
+        if (!response.ok) throw new Error('http ' + response.status);
+        return response.status === 204 ? null : response.json();
+      });
+    }
+
     function hide(host) {
       host.replaceChildren();
       host.hidden = true;
@@ -52,7 +65,7 @@
       document.dispatchEvent(new CustomEvent(slug + ':changed', { detail: { type: type, id: id } }));
     }
 
-    return { getJSON: getJSON, post: post, hide: hide, changed: changed };
+    return { getJSON: getJSON, post: post, send: send, hide: hide, changed: changed };
   }
 
   (window.embedKits = window.embedKits || {})[HERE] = embedKit;

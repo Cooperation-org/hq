@@ -11,6 +11,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from linkedtrust_auth import views as lt
 
+from . import govkit
 from .models import Identity
 
 NEXT_KEY = "signin_next"
@@ -100,6 +101,7 @@ class Callback(lt.CallbackView):
 
     def get_or_create_user(self, userinfo):
         self._person = person_for(userinfo)
+        govkit.sync(self._person, str(userinfo.get("sub") or ""))
         return self._person, {}
 
     def _success(self, request, tokens):
