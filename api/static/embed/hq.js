@@ -234,10 +234,10 @@
     var sup = el('select');
     sup.name = 'supersedes';
     sup.appendChild(option('', 'none'));
-    currentAndEarlier(data.materials).forEach(function (c) {
-      if (row && c.row.id === row.id) return;
-      var label = c.row.title + (c.row.on ? ', ' + c.row.on : '');
-      sup.appendChild(option(String(c.row.id), label, row && row.supersedes === c.row.id));
+    data.materials.forEach(function (m) {
+      if (row && m.id === row.id) return;
+      var label = m.title + (m.on ? ', ' + m.on : '');
+      sup.appendChild(option(String(m.id), label, !!row && row.supersedes === m.id));
     });
     line('New version of', sup);
 
@@ -270,9 +270,9 @@
           var b = {};
           b[i.name] = body()[i.name];
           kit.send(host, 'PATCH', base(host) + 'materials/' + row.id + '/', b).then(function () {
+            // The form stays open while editing; the list redraws on Done.
             note.textContent = 'Saved';
             i.classList.remove('hq-unsaved');
-            kit.changed('materials', row.id);
           }, function () { i.classList.add('hq-unsaved'); note.textContent = 'Not saved: check the link starts with https://'; });
         });
       });
@@ -383,10 +383,14 @@
   var KIND_TAG = { statements: 'hq-statements', principles: 'hq-principles', goals: 'hq-goals', materials: 'hq-materials' };
   var DEFAULT_BLOCKS = ['statements', 'principles', 'goals', 'materials'];
 
+  // Pages in the order they were made: by each page's first block.
   function pagesOf(blocks) {
-    var pages = [];
-    blocks.forEach(function (b) { if (pages.indexOf(b.page) < 0) pages.push(b.page); });
-    return pages;
+    var first = {};
+    blocks.forEach(function (b, n) {
+      var key = b.id == null ? n : b.id;
+      if (!(b.page in first) || key < first[b.page]) first[b.page] = key;
+    });
+    return Object.keys(first).sort(function (a, b) { return first[a] - first[b]; });
   }
 
   function blockConfigText(b) {
@@ -440,7 +444,7 @@
       view.appendChild(card);
     });
 
-    var parts = [bar];
+    var parts = bar.children.length > 1 ? [bar] : [];
     if (arranging) {
       var wrap = el('div', 'hq-arranging');
       wrap.appendChild(arranger(kit, host, data, blocks, saved, current));
