@@ -13,7 +13,11 @@ urlpatterns = [
     path("api/me/", views.MeView.as_view()),
     path("api/orgs/", views.OrgsView.as_view()),
     path("api/orgs/<slug:slug>/", views.HQView.as_view()),
+    path("api/orgs/<slug:slug>/order/", views.OrderView.as_view()),
     path("api/orgs/<slug:slug>/<str:kind>/", views.RowsView.as_view()),
     path("api/orgs/<slug:slug>/<str:kind>/<int:pk>/", views.RowView.as_view()),
     path("health/", views.health),
+    path("", views.home),
+    path("o/<slug:slug>/", views.page),
+    path("s/<str:token>/", views.share),
 ]

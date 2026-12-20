@@ -36,6 +36,8 @@ class Org(Sourced):
     slug = models.SlugField(unique=True)
     name = models.CharField(max_length=200)
     context_repo = models.TextField(blank=True, default="")
+    # Opens the org's share page (materials marked "link") to anyone who has it. Empty: no share page.
+    share_token = models.CharField(max_length=64, blank=True, default="")
 
     def __str__(self):
         return self.name
@@ -166,3 +168,50 @@ class Link(Sourced):
 
     class Meta:
         ordering = ["rel", "id"]
+
+
+class Material(Sourced):
+    """A deck, talk, article, demo or any page the org points people to, by URL. `group` is the
+    org's own word ("Decks", "Press", "For LPs"). A new version names the one it replaces in
+    `supersedes`; the earlier one stays and is listed under it."""
+
+    class Visibility(models.TextChoices):
+        MEMBERS = "members"
+        LINK = "link"  # also on the org's share page
+
+    org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name="materials")
+    group = models.CharField(max_length=120)
+    title = models.TextField()
+    url = models.TextField()
+    on = models.DateField(null=True, blank=True)  # the date the source gives
+    via = models.CharField(max_length=200, blank=True, default="")  # publisher, venue, show
+    supersedes = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="later")
+    visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.MEMBERS)
+    position = models.IntegerField(default=0)
+    added_by = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ["group", "position", "-on", "id"]
+
+
+class Block(Sourced):
+    """One part of an HQ page, in the order the org set. An org may keep several pages
+    (`page`: "Sales", "LinkedClaims", "Partners"); each is its own list of blocks.
+    config: for statements {"names": [...]}, for materials {"groups": [...]}; empty = all."""
+
+    class Kind(models.TextChoices):
+        STATEMENTS = "statements"
+        PRINCIPLES = "principles"
+        GOALS = "goals"
+        MATERIALS = "materials"
+
+    org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name="blocks")
+    page = models.CharField(max_length=80, default="HQ")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    title = models.CharField(max_length=120, blank=True, default="")  # shown above it; empty = none
+    config = models.JSONField(default=dict, blank=True)
+    position = models.IntegerField(default=0)
+    shown = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["page", "position", "id"]

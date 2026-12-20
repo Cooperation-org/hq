@@ -1,0 +1,6 @@
+{% extends "api/base.html" %}
+{% block content %}
+<h1>{{ site_name }}</h1>
+{% if orgs %}<ul>{% for o in orgs %}<li><a href="/o/{{ o.slug }}/">{{ o.name }}</a></li>{% endfor %}</ul>
+{% else %}<p>You are not a member of any org here yet. An admin of the org can add you.</p>{% endif %}
+{% endblock %}

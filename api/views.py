@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Goal, Link, Measure, Membership, Org, Principle, Reading, Statement
+from .models import Block, Goal, Link, Material, Measure, Membership, Org, Principle, Reading, Statement
 
 SOURCED = ["source_of_truth", "publish_to", "created_at", "updated_at"]
 WORDS = ["holder", "period", "source", "written_by", "accepted_at"]
@@ -95,6 +95,33 @@ class GoalS(serializers.ModelSerializer):
         read_only_fields = ["written_by", "accepted_at", "created_at", "updated_at"]
 
 
+class MaterialS(serializers.ModelSerializer):
+    class Meta:
+        model = Material
+        fields = ["id", "group", "title", "url", "on", "via", "supersedes", "visibility", "position", "added_by", *SOURCED]
+        read_only_fields = ["added_by", "created_at", "updated_at"]
+
+    def validate_url(self, v):
+        if not v.startswith(("https://", "http://")):
+            raise ValidationError("a web address, starting with https://")
+        return v
+
+
+class BlockS(serializers.ModelSerializer):
+    class Meta:
+        model = Block
+        fields = ["id", "page", "kind", "title", "config", "position", "shown", *SOURCED]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def validate_config(self, v):
+        if not isinstance(v, dict):
+            raise ValidationError("an object")
+        for key in ("names", "groups"):
+            if key in v and not (isinstance(v[key], list) and all(isinstance(x, str) for x in v[key])):
+                raise ValidationError(f"{key}: a list of words")
+        return v
+
+
 KINDS = {
     "statements": (Statement, StatementS),
     "principles": (Principle, PrincipleS),
@@ -102,6 +129,8 @@ KINDS = {
     "measures": (Measure, MeasureS),
     "readings": (Reading, ReadingS),
     "links": (Link, LinkS),
+    "materials": (Material, MaterialS),
+    "blocks": (Block, BlockS),
 }
 
 
@@ -128,9 +157,12 @@ def goal_of(obj):
 
 
 def may_write(request, m, obj):
-    """obj: a saved row, or an unsaved one built from the request."""
+    """obj: a saved row, or an unsaved one built from the request.
+    Materials: every member adds and edits them, so whoever uses a deck can fix its link."""
     if can_edit_org(request, m):
         return True
+    if isinstance(obj, Material):
+        return m is not None
     goal = goal_of(obj)
     return goal is not None and goal.holder == person_holder(request.user)
 
@@ -156,6 +188,9 @@ class HQView(APIView):
             "statements": StatementS(Statement.objects.filter(org=org, **accepted), many=True).data,
             "principles": PrincipleS(Principle.objects.filter(org=org, **accepted), many=True).data,
             "goals": GoalS(goals, many=True).data,
+            "materials": MaterialS(Material.objects.filter(org=org), many=True).data,
+            "blocks": BlockS(Block.objects.filter(org=org), many=True).data,
+            "share_token": org.share_token if can_edit_org(request, m) else None,
         }
         return Response({k: v for k, v in body.items() if v not in ([], None)})
 
@@ -175,6 +210,13 @@ class RowsView(APIView):
                 extra["holder"] = person_holder(request.user)
         if model is Reading:
             extra = {"entered_by": request.user.email}
+        if model is Material:
+            extra = {"org": org, "added_by": request.user.email}
+            sup = ser.validated_data.get("supersedes")
+            if sup is not None and sup.org_id != org.pk:
+                raise ValidationError("that material is not in this org")
+        if model is Block:
+            extra = {"org": org}
         draft = model(**{**ser.validated_data, **extra})
         if goal_of(draft) is not None and goal_of(draft).org_id != org.pk:
             raise ValidationError("that goal is not in this org")
@@ -200,6 +242,9 @@ class RowView(APIView):
         obj, ser_class = self._get(request, slug, kind, pk)
         ser = ser_class(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
+        sup = ser.validated_data.get("supersedes")
+        if sup is not None and (sup.org_id != obj.org_id or sup.pk == obj.pk):
+            raise ValidationError("not a material this one can replace")
         return Response(ser_class(ser.save()).data)
 
     def delete(self, request, slug, kind, pk):
@@ -214,3 +259,72 @@ def get_object_or_404_kind(kind):
     if kind not in KINDS:
         raise Http404
     return KINDS[kind]
+
+
+class OrderView(APIView):
+    """POST {"kind": "blocks"|"materials", "ids": [...]}: positions follow the list, in one step."""
+
+    def post(self, request, slug):
+        from django.db import transaction
+
+        org, m = membership(request, slug)
+        kind = request.data.get("kind")
+        model = {"blocks": Block, "materials": Material}.get(kind)
+        ids = request.data.get("ids")
+        if model is None or not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+            raise ValidationError("kind blocks or materials, and ids: a list of numbers")
+        if model is Block and not can_edit_org(request, m):
+            raise PermissionDenied("not allowed to arrange this page")
+        rows = {r.pk: r for r in model.objects.filter(org=org, pk__in=ids)}
+        if len(rows) != len(set(ids)):
+            raise ValidationError("some of those are not in this org")
+        with transaction.atomic():
+            for n, pk in enumerate(ids):
+                model.objects.filter(pk=pk).update(position=n)
+        return Response({"ok": True})
+
+
+def page(request, slug):
+    """The org's own HQ page: its blocks, drawn by this backend's web components."""
+    from django.shortcuts import redirect, render
+
+    if not request.user.is_authenticated:
+        return redirect(f"/auth/login/?next={request.path}")
+    org = get_object_or_404(Org, slug=slug)
+    if not (request.user.is_superuser or Membership.objects.filter(org=org, user=request.user).exists()):
+        return render(request, "api/hq.html", {"org": None}, status=403)
+    return render(request, "api/hq.html", {"org": org})
+
+
+def home(request):
+    from django.shortcuts import redirect, render
+
+    if not request.user.is_authenticated:
+        return redirect("/auth/login/?next=/")
+    orgs = Org.objects.all() if request.user.is_superuser else Org.objects.filter(memberships__user=request.user)
+    orgs = list(orgs.order_by("name"))
+    if len(orgs) == 1:
+        return redirect(f"/o/{orgs[0].slug}/")
+    return render(request, "api/home.html", {"orgs": orgs})
+
+
+def share(request, token):
+    """Materials an org marked "link", for anyone with the link. No sign-in, nothing else."""
+    from django.http import Http404
+    from django.shortcuts import render
+
+    if len(token) < 20:
+        raise Http404
+    org = Org.objects.filter(share_token=token).first()
+    if org is None:
+        raise Http404
+    rows = Material.objects.filter(org=org, visibility=Material.Visibility.LINK)
+    replaced = set(rows.exclude(supersedes=None).values_list("supersedes_id", flat=True))
+    groups = {}
+    for r in rows:
+        if r.pk not in replaced:
+            groups.setdefault(r.group, []).append(r)
+    resp = render(request, "api/share.html", {"org": org, "groups": groups})
+    resp["X-Robots-Tag"] = "noindex"
+    resp["Referrer-Policy"] = "no-referrer"
+    return resp

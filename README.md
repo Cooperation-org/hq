@@ -44,10 +44,13 @@ Endpoints, scopes and the flow: `trust_claim_backend/docs/sso-integration.md`.
 | `/api/me/` | The signed-in person |
 | `/api/orgs/` | The orgs the signed-in person is a member of, with their role |
 | `/api/orgs/<slug>/` | Everything the org filled in: statements, principles, goals with measures and links |
-| `/api/orgs/<slug>/<kind>/` | POST a row (`X-Embed: 1`); kind: statements, principles, goals, measures, readings, links |
+| `/api/orgs/<slug>/<kind>/` | POST a row (`X-Embed: 1`); kind: statements, principles, goals, measures, readings, links, materials, blocks |
+| `/api/orgs/<slug>/order/` | POST `{"kind": "blocks"\|"materials", "ids": [...]}`: positions follow the list |
+| `/o/<slug>/` | The org's HQ page: its blocks in order, one tab per page; members add and edit materials, admins and stewards arrange |
+| `/s/<share_token>/` | Materials the org marked shared, for anyone with the link (set `share_token` on the org in `/admin/`) |
 | `/api/orgs/<slug>/<kind>/<id>/` | PATCH or DELETE one row |
 | `/health/` | `{"ok": true}` |
-| `/static/embed/hq.js` | `<hq-statements>`, `<hq-principles>`, `<hq-goals>`, each `data-up="<this backend>" data-org="<slug>"` |
+| `/static/embed/hq.js` | `<hq-page>`, `<hq-materials>`, `<hq-statements>`, `<hq-principles>`, `<hq-goals>`, each `data-up="<this backend>" data-org="<slug>"` |
 
 To show them on any dashboard, on the same registrable domain as this backend:
 

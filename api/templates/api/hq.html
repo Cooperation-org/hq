@@ -1,0 +1,22 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% if org %}{{ org.name }} · {% endif %}{{ site_name }}</title>
+<link rel="stylesheet" href="{% static 'hq/hq.css' %}">
+</head>
+<body>
+<header class="hq-top"><a class="hq-org" href="/">{% if org %}{{ org.name }}{% else %}{{ site_name }}{% endif %}</a><span class="hq-spacer"></span>
+<form method="post" action="/auth/logout/">{% csrf_token %}<button class="hq-quiet">Sign out</button></form></header>
+<main>
+{% if org %}
+<hq-page data-up="{{ request.scheme }}://{{ request.get_host }}" data-org="{{ org.slug }}"></hq-page>
+<script src="{% static 'embed/hq.js' %}"></script>
+{% else %}
+<p>You are not a member of this org. An admin or steward of it can add you.</p>
+{% endif %}
+</main>
+</body>
+</html>

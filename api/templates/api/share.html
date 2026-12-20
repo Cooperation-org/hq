@@ -1,0 +1,21 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ org.name }}</title>
+<link rel="stylesheet" href="{% static 'hq/hq.css' %}">
+</head>
+<body>
+<header class="hq-top"><span class="hq-org">{{ org.name }}</span></header>
+<main><div class="hq-blocks"><section class="hq-block"><div class="hq-groups-static">
+{% for group, rows in groups.items %}
+<section class="hq-group"><h3 class="hq-group-name">{{ group }}</h3><ul class="hq-materials">
+{% for m in rows %}<li class="hq-material"><div class="hq-material-main"><a class="hq-title" href="{{ m.url }}" target="_blank" rel="noopener noreferrer">{{ m.title }}</a>{% if m.via %}<span class="hq-via">{{ m.via }}</span>{% endif %}</div><span class="hq-date">{{ m.on|date:"Y-m-d" }}</span></li>{% endfor %}
+</ul></section>
+{% empty %}<p>Nothing shared yet.</p>
+{% endfor %}
+</div></section></div></main>
+</body>
+</html>
