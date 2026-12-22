@@ -8,9 +8,8 @@
 <link rel="stylesheet" href="{% static 'hq/hq.css' %}">
 </head>
 <body>
-<header class="hq-top"><a class="hq-org" href="/">{% if org %}{{ org.name }}{% else %}{{ site_name }}{% endif %}</a><span class="hq-spacer"></span>
-{% if govkit_url %}<a class="hq-tool" href="{{ govkit_url }}">GovKit</a>{% endif %}
-<form method="post" action="/auth/logout/">{% csrf_token %}<button class="hq-quiet">Sign out</button></form></header>
+<site-nav{% if org %} data-org="{{ org.slug }}"{% endif %}><form method="post" action="/auth/logout/">{% csrf_token %}<button class="hq-quiet">Sign out</button></form></site-nav>
+<script src="{% static 'embed/nav.js' %}"></script>
 <main>
 {% if org %}
 <hq-page data-up="{{ request.scheme }}://{{ request.get_host }}" data-org="{{ org.slug }}"></hq-page>

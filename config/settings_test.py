@@ -11,6 +11,7 @@ for key, value in {
     "OIDC_CLIENT_SECRET": "test",
     "EMBED_ORIGINS": "https://cards.example",
     "ALLOWED_HOSTS": "testserver",
+    "THUMBS_ON_ADD": "0",
 }.items():
     os.environ.setdefault(key, value)
 

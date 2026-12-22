@@ -99,6 +99,13 @@ LOGIN_URL = "/auth/login/"
 GOVKIT_BASE_URL = env("GOVKIT_BASE_URL", default="")
 GOVKIT_S2S_TOKEN = env("GOVKIT_S2S_TOKEN", default="")
 
+# --- The bar across the org's apps: the group of materials that are its places (api/nav.py) ---
+NAV_GROUP = env("NAV_GROUP", default="Apps")
+
+# --- Pictures of materials (api/thumbs.py) ---
+THUMBS_DIR = env("THUMBS_DIR", default=str(BASE_DIR / "thumbs"))
+THUMBS_ON_ADD = env.bool("THUMBS_ON_ADD", default=True)
+
 # --- Pages whose web components read this API with credentials (CONTRACT.md section 5) ---
 EMBED_ORIGINS = env.list("EMBED_ORIGINS", default=[])
 CORS_ALLOWED_ORIGINS = EMBED_ORIGINS

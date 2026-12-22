@@ -2,6 +2,9 @@
 stewards edit the org's statements, principles and goals; a member edits their own goals
 (holder `person:<sub>`) and what hangs on them (CONTRACT.md section 5)."""
 
+import re
+from pathlib import Path
+
 from django.conf import settings
 from django.db.models import Q as models_Q
 from django.shortcuts import get_object_or_404
@@ -11,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import thumbs
 from .models import Block, Goal, Link, Material, Measure, Membership, Org, Principle, Reading, Statement
 
 SOURCED = ["source_of_truth", "publish_to", "created_at", "updated_at"]
@@ -97,9 +101,14 @@ class GoalS(serializers.ModelSerializer):
 
 
 class MaterialS(serializers.ModelSerializer):
+    thumb = serializers.SerializerMethodField()
+
+    def get_thumb(self, m):
+        return thumbs.address_of(m.url)
+
     class Meta:
         model = Material
-        fields = ["id", "group", "title", "url", "on", "via", "supersedes", "visibility", "position", "added_by", *SOURCED]
+        fields = ["id", "group", "title", "url", "thumb", "on", "via", "supersedes", "visibility", "position", "added_by", *SOURCED]
         read_only_fields = ["added_by", "created_at", "updated_at"]
 
     def validate_url(self, v):
@@ -243,6 +252,8 @@ class RowsView(APIView):
         if not may_write(request, m, draft):
             raise PermissionDenied("not allowed to edit this")
         obj = ser.save(**extra)
+        if model is Material:
+            thumbs.make_soon(obj.url)
         return Response(ser_class(obj).data, status=status.HTTP_201_CREATED)
 
 
@@ -265,7 +276,10 @@ class RowView(APIView):
         sup = ser.validated_data.get("supersedes")
         if sup is not None and (sup.org_id != obj.org_id or sup.pk == obj.pk):
             raise ValidationError("not a material this one can replace")
-        return Response(ser_class(ser.save()).data)
+        obj = ser.save()
+        if isinstance(obj, Material):
+            thumbs.make_soon(obj.url)
+        return Response(ser_class(obj).data)
 
     def delete(self, request, slug, kind, pk):
         obj, _ = self._get(request, slug, kind, pk)
@@ -313,8 +327,7 @@ def page(request, slug):
     org = get_object_or_404(Org, slug=slug)
     if not (request.user.is_superuser or join_open(org, request.user)):
         return render(request, "api/hq.html", {"org": None}, status=403)
-    base = settings.GOVKIT_BASE_URL.rstrip("/")
-    return render(request, "api/hq.html", {"org": org, "govkit_url": f"{base}/o/{org.slug}/" if base else ""})
+    return render(request, "api/hq.html", {"org": org})
 
 
 def home(request):
@@ -326,6 +339,20 @@ def home(request):
     if len(orgs) == 1:
         return redirect(f"/o/{orgs[0].slug}/")
     return render(request, "api/home.html", {"orgs": orgs})
+
+
+def thumb(request, name):
+    """A material's picture, for people signed in here."""
+    from django.http import FileResponse, Http404
+
+    if not request.user.is_authenticated or not re.fullmatch(r"[0-9a-f]{32}\.jpg", name):
+        raise Http404
+    path = Path(settings.THUMBS_DIR) / name
+    if not path.exists():
+        raise Http404
+    resp = FileResponse(path.open("rb"), content_type="image/jpeg")
+    resp["Cache-Control"] = "private, max-age=86400"
+    return resp
 
 
 def share(request, token):

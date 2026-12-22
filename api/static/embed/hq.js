@@ -319,6 +319,7 @@
       var inGroup = rows.filter(function (m) { return m.group === group; });
       if (!inGroup.length && !member) return;
       var sec = el('section', 'hq-group');
+      sec.dataset.group = group;
       var head = el('h3', 'hq-group-name', group);
       sec.appendChild(head);
       var list = el('ul', 'hq-materials');
@@ -326,6 +327,21 @@
         var m = c.row;
         var li = el('li', 'hq-material');
         li.id = 'material-' + m.id;
+        if (m.thumb) {
+          var pic = el('a', 'hq-thumb');
+          pic.href = m.url;
+          pic.target = '_blank';
+          pic.rel = 'noopener';
+          pic.tabIndex = -1;
+          pic.setAttribute('aria-hidden', 'true');
+          var img = el('img');
+          img.src = (host.dataset.up || '').replace(/\/$/, '') + m.thumb;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.addEventListener('error', function () { pic.remove(); });
+          pic.appendChild(img);
+          li.appendChild(pic);
+        }
         var main = el('div', 'hq-material-main');
         var a = el('a', 'hq-title', m.title);
         a.href = m.url;
@@ -334,13 +350,13 @@
         main.appendChild(a);
         if (m.via) main.appendChild(el('span', 'hq-via', m.via));
         li.appendChild(main);
-        li.appendChild(el('span', 'hq-date', m.on || ''));
+        if (m.on) li.appendChild(el('span', 'hq-date', m.on));
         if (m.visibility === 'link') li.appendChild(el('span', 'hq-shared', 'shared'));
         if (member) {
           var edit = el('button', 'hq-quiet hq-edit', 'Edit');
           edit.type = 'button';
           edit.setAttribute('aria-label', 'Edit ' + m.title);
-          edit.addEventListener('click', function () { li.replaceChildren(materialForm(kit, host, data, group, m)); });
+          edit.addEventListener('click', function () { li.classList.add('hq-editing'); li.replaceChildren(materialForm(kit, host, data, group, m)); });
           li.appendChild(edit);
         }
         if (c.earlier.length) {
@@ -393,6 +409,36 @@
     return Object.keys(first).sort(function (a, b) { return first[a] - first[b]; });
   }
 
+  // The sections a page shows, to jump between: the groups of its materials blocks.
+  function sectionsOf(data, onPage) {
+    var names = [];
+    onPage.forEach(function (b) {
+      if (!b.shown || b.kind !== 'materials') return;
+      var only = (b.config || {}).groups;
+      var here = only && only.length ? only : (data.materials || []).map(function (m) { return m.group; });
+      here.forEach(function (g) { if (names.indexOf(g) < 0) names.push(g); });
+    });
+    return names;
+  }
+
+  // Two sliders: the usual sign for "arrange this view".
+  function slidersIcon() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', 'M2 6h7M15 6h3M2 14h3M11 14h7M12 3.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5M8 11.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5');
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-width', '1.6');
+    p.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(p);
+    return svg;
+  }
+
   function blockConfigText(b) {
     var c = b.config || {};
     return (c.groups || c.names || []).join(', ');
@@ -414,11 +460,27 @@
       if (p === current) a.setAttribute('aria-current', 'page');
       bar.appendChild(a);
     });
-    var spacer = el('span', 'hq-spacer');
-    bar.appendChild(spacer);
+    var onPage = blocks.filter(function (b) { return b.page === current; });
+    var sections = sectionsOf(data, onPage);
+    if (sections.length > 1) sections.forEach(function (g) {
+      var jump = el('button', 'hq-jump', g);
+      jump.type = 'button';
+      jump.addEventListener('click', function () {
+        var sec = Array.prototype.find.call(host.querySelectorAll('.hq-group'), function (s) { return s.dataset.group === g; });
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      bar.appendChild(jump);
+    });
+    // Nothing to put on the line: it takes no line, and the icon sits in the corner.
+    if (!bar.children.length) bar.classList.add('hq-bare');
     if (data.edits_org) {
-      var toggle = el('button', arranging ? 'hq-arrange hq-on' : 'hq-arrange', arranging ? 'Done arranging' : 'Arrange');
+      var toggle = el('button', arranging ? 'hq-arrange hq-on' : 'hq-arrange', arranging ? 'Done' : null);
       toggle.type = 'button';
+      if (!arranging) {
+        toggle.title = 'Arrange';
+        toggle.setAttribute('aria-label', 'Arrange');
+        toggle.appendChild(slidersIcon());
+      }
       toggle.addEventListener('click', function () {
         host.dataset.arranging = arranging ? '0' : '1';
         renderPage(kit, host, data);
@@ -426,7 +488,6 @@
       bar.appendChild(toggle);
     }
 
-    var onPage = blocks.filter(function (b) { return b.page === current; });
     var view = el('div', 'hq-blocks');
     onPage.forEach(function (b) {
       if (!b.shown) return;
@@ -444,7 +505,7 @@
       view.appendChild(card);
     });
 
-    var parts = bar.children.length > 1 ? [bar] : [];
+    var parts = bar.children.length ? [bar] : [];
     if (arranging) {
       var wrap = el('div', 'hq-arranging');
       wrap.appendChild(arranger(kit, host, data, blocks, saved, current));

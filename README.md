@@ -7,7 +7,7 @@ components. Design: `Internal/11-25-2026-hq-design.md` in the projects repo.
 
 Access: every member of an org reads all of its HQ. Admins and stewards edit the org's rows; a
 member edits their own goals. With `GOVKIT_BASE_URL` set, memberships and roles are copied
-from GovKit at each sign-in (`GOVKIT_S2S_TOKEN` too), and the page links to GovKit; without it,
+from GovKit at each sign-in (`GOVKIT_S2S_TOKEN` too); without it,
 grant them by hand at `/admin/`. Made from [Cooperation-org/baobab](https://github.com/Cooperation-org/baobab); its rules are
 [CONTRACT.md](https://github.com/Cooperation-org/baobab/blob/main/CONTRACT.md).
 
@@ -16,6 +16,7 @@ grant them by hand at `/admin/`. Made from [Cooperation-org/baobab](https://gith
 ```
 uv venv && uv pip install -r requirements.txt
 cp .env.example .env          # DATABASE_URL and the OIDC client
+.venv/bin/playwright install chromium-headless-shell   # takes the pictures of materials
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py runserver 8001
 .venv/bin/pytest
@@ -50,7 +51,10 @@ Endpoints, scopes and the flow: `trust_claim_backend/docs/sso-integration.md`.
 | `/o/<slug>/` | The org's HQ page: its blocks in order, one tab per page; members add and edit materials, admins and stewards arrange |
 | `/s/<share_token>/` | Materials the org marked shared, for anyone with the link (set `share_token` on the org in `/admin/`) |
 | `/api/orgs/<slug>/<kind>/<id>/` | PATCH or DELETE one row |
+| `/thumbs/<name>.jpg` | A material's picture, for people signed in. Made when a link is added; `manage.py thumbs` makes any missing |
 | `/health/` | `{"ok": true}` |
+| `/api/nav/?org=<slug>` | The bar's places: the org's materials in the group `Apps` (`NAV_GROUP`), in order. Open to anyone |
+| `/static/embed/nav.js` | `<site-nav data-org="<slug>">`: the bar across the org's apps, for any page |
 | `/static/embed/hq.js` | `<hq-page>`, `<hq-materials>`, `<hq-statements>`, `<hq-principles>`, `<hq-goals>`, each `data-up="<this backend>" data-org="<slug>"` |
 
 To show them on any dashboard, on the same registrable domain as this backend:
