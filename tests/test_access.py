@@ -78,3 +78,11 @@ def test_govkit_unset_does_nothing(db):
     u = make("m")
     govkit.sync(u, "sub-m")
     assert not Membership.objects.filter(user=u).exists()
+
+
+def test_the_page_links_to_govkit_only_when_there_is_one(client, org):
+    client.force_login(make("g", org, "member"))
+    with override_settings(GOVKIT_BASE_URL=""):
+        assert "GovKit" not in client.get("/o/rtv/").content.decode()
+    with override_settings(GOVKIT_BASE_URL="https://govkit.example"):
+        assert 'href="https://govkit.example/o/rtv/"' in client.get("/o/rtv/").content.decode()

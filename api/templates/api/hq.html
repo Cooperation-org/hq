@@ -9,6 +9,7 @@
 </head>
 <body>
 <header class="hq-top"><a class="hq-org" href="/">{% if org %}{{ org.name }}{% else %}{{ site_name }}{% endif %}</a><span class="hq-spacer"></span>
+{% if govkit_url %}<a class="hq-tool" href="{{ govkit_url }}">GovKit</a>{% endif %}
 <form method="post" action="/auth/logout/">{% csrf_token %}<button class="hq-quiet">Sign out</button></form></header>
 <main>
 {% if org %}

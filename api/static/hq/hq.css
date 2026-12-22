@@ -3,6 +3,8 @@ body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,san
 a{color:#1a4fb4}
 .hq-top{display:flex;align-items:center;gap:16px;padding:12px 32px;background:#fff;border-bottom:1px solid #e3e6ea}
 .hq-org{font-weight:700;font-size:18px;color:#1d232b;text-decoration:none}
+.hq-tool{color:#2f6fdf;text-decoration:none}
+.hq-tool:hover{text-decoration:underline}
 .hq-spacer{flex:1}
 main{padding:20px 32px 48px}
 button{font:inherit;cursor:pointer;white-space:nowrap;border:1px solid #2f6fdf;background:#2f6fdf;color:#fff;border-radius:6px;padding:5px 12px}

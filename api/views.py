@@ -313,7 +313,8 @@ def page(request, slug):
     org = get_object_or_404(Org, slug=slug)
     if not (request.user.is_superuser or join_open(org, request.user)):
         return render(request, "api/hq.html", {"org": None}, status=403)
-    return render(request, "api/hq.html", {"org": org})
+    base = settings.GOVKIT_BASE_URL.rstrip("/")
+    return render(request, "api/hq.html", {"org": org, "govkit_url": f"{base}/o/{org.slug}/" if base else ""})
 
 
 def home(request):

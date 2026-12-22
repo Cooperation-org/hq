@@ -7,7 +7,8 @@ components. Design: `Internal/11-25-2026-hq-design.md` in the projects repo.
 
 Access: every member of an org reads all of its HQ. Admins and stewards edit the org's rows; a
 member edits their own goals. With `GOVKIT_BASE_URL` set, memberships and roles are copied
-from GovKit at each sign-in; without it, grant them by hand at `/admin/`. Made from [Cooperation-org/baobab](https://github.com/Cooperation-org/baobab); its rules are
+from GovKit at each sign-in (`GOVKIT_S2S_TOKEN` too), and the page links to GovKit; without it,
+grant them by hand at `/admin/`. Made from [Cooperation-org/baobab](https://github.com/Cooperation-org/baobab); its rules are
 [CONTRACT.md](https://github.com/Cooperation-org/baobab/blob/main/CONTRACT.md).
 
 ## Run it
