@@ -1,8 +1,9 @@
 """Pictures for materials: one small JPEG per web address, made once and kept in
 settings.THUMBS_DIR. The file name comes from the address, so no row stores it.
 
-In order: the video's own still (YouTube), the first slide or page (Google), else the page
-itself as a browser shows it. The browser may only reach public addresses: anyone who
+In order: the video's own still (YouTube), the first slide or page (Google), the picture the
+page names for link previews (unless its whole site shares that one), the page's own large
+picture, else the page itself as a browser shows it. The browser may only reach public addresses: anyone who
 signs in can add a link, and this server sits next to private ones."""
 
 import hashlib
@@ -59,6 +60,34 @@ def still(url):
     return None
 
 
+PREVIEW = """() => { const m = document.querySelector('meta[property="og:image"],meta[name="og:image"]');
+  return m && m.content ? new URL(m.content, location.href).href : ''; }"""
+LARGE = """() => { const fits = [...document.images].filter(i => { const w = i.naturalWidth, r = w / i.naturalHeight,
+    shown = i.getBoundingClientRect().width; return w >= 600 && shown >= 500 && r > 1.2 && r < 2.6; });
+  fits.sort((a, b) => b.naturalWidth * b.naturalHeight - a.naturalWidth * a.naturalHeight);
+  return fits.length ? fits[0].currentSrc : ''; }"""
+# What a site shows a browser it does not trust, in place of the page.
+CHALLENGE = """() => /just a moment|client challenge|attention required|are you a robot/i.test(document.title)
+  || (document.body.innerText.length < 600 && !!document.querySelector('input[name*="captcha" i], iframe[src*="captcha" i], img[src*="captcha" i]'))"""
+
+
+def _own_picture(context, page, url, site_wide):
+    """The picture that stands for this page, or "" when only a site-wide one is named."""
+    named = page.evaluate(PREVIEW)
+    root = "{0.scheme}://{0.netloc}/".format(urlsplit(url))
+    if named and url.rstrip("/") != root.rstrip("/"):
+        if root not in site_wide:
+            front = context.new_page()
+            try:
+                front.goto(root, wait_until="domcontentloaded", timeout=15000)
+                site_wide[root] = front.evaluate(PREVIEW)
+            finally:
+                front.close()
+        if named == site_wide[root]:
+            named = ""
+    return named or page.evaluate(LARGE)
+
+
 def _guard(route):
     if route.request.url.startswith(("data:", "blob:")) or is_public(route.request.url):
         route.continue_()
@@ -79,6 +108,7 @@ def make(urls):
     from playwright.sync_api import Error, sync_playwright
 
     Path(settings.THUMBS_DIR).mkdir(parents=True, exist_ok=True)
+    site_wide = {}
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for url in urls:
@@ -103,6 +133,14 @@ def make(urls):
                         yield url, f"answered {answer.status if answer else 'nothing'}"
                         continue
                     page.wait_for_timeout(1500)
+                    if page.evaluate(CHALLENGE):
+                        yield url, "asked for a captcha"
+                        continue
+                    own = _own_picture(context, page, url, site_wide)
+                    if own:
+                        shown = context.new_page()
+                        if _picture(shown, own):
+                            page = shown
                 part = out.with_suffix(".part")
                 part.write_bytes(page.screenshot(type="jpeg", quality=80))
                 part.rename(out)

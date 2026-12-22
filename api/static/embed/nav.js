@@ -13,8 +13,9 @@
   var ORIGIN = document.currentScript ? new URL(document.currentScript.src).origin : '';
   var CSS = [
     'site-nav{display:block;background:#fff;border-bottom:1px solid #e3e6ea;font:600 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}',
-    'site-nav .sn-bar{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 20px;overflow-x:auto;scrollbar-width:none}',
-    'site-nav .sn-bar::-webkit-scrollbar{display:none}',
+    'site-nav .sn-bar{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 20px}',
+    'site-nav .sn-places{display:flex;gap:4px;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}',
+    'site-nav .sn-places::-webkit-scrollbar{display:none}',
     'site-nav a{flex:none;padding:7px 11px;border-radius:6px;color:#4a5462;text-decoration:none;white-space:nowrap}',
     'site-nav a:hover{background:#eef1f5;color:#1d232b}',
     'site-nav a:focus-visible{outline:2px solid #2f6fdf;outline-offset:-2px}',
@@ -70,10 +71,13 @@
       own.className = 'sn-own';
       while (this.firstChild) own.appendChild(this.firstChild);
       bar.appendChild(link({ label: nav.site.name, url: nav.site.url }, 'sn-site'));
+      var places = document.createElement('div');
+      places.className = 'sn-places';
+      bar.appendChild(places);
       nav.tools.forEach(function (t) {
         var a = link(t);
         if (t === here) a.setAttribute('aria-current', 'page');
-        bar.appendChild(a);
+        places.appendChild(a);
       });
       bar.appendChild(own);
       this.appendChild(bar);
