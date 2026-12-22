@@ -6,7 +6,7 @@ import pytest
 
 @pytest.fixture
 def org(db):
-    return Org.objects.create(slug="linkedtrust", name="LinkedTrust", share_token="t" * 32)
+    return Org.objects.create(slug="linkedtrust", name="LinkedTrust", share_token="t" * 32, open_role="")
 
 
 def test_every_member_adds_and_edits_materials_a_stranger_cannot(client, org):
@@ -25,7 +25,7 @@ def test_every_member_adds_and_edits_materials_a_stranger_cannot(client, org):
 
 
 def test_a_new_version_cannot_point_at_another_orgs_material(client, org):
-    other = Org.objects.create(slug="o", name="O")
+    other = Org.objects.create(slug="o", name="O", open_role="")
     theirs = Material.objects.create(org=other, group="Decks", title="t", url="https://example.com")
     client.force_login(make("m", org, "member"))
     r = client.post("/api/orgs/linkedtrust/materials/", {"group": "Decks", "title": "v", "url": "https://example.com", "supersedes": theirs.pk}, **EMBED)
@@ -79,6 +79,6 @@ def test_an_open_org_lets_every_sign_in_in_with_no_other_step(client, org):
     body = client.get("/api/orgs/linkedtrust/").json()
     assert body["edits_org"] is True
     assert client.get("/api/orgs/").json() == [{"slug": "linkedtrust", "name": "LinkedTrust", "role": "steward"}]
-    closed = Org.objects.create(slug="closed", name="Closed")
+    closed = Org.objects.create(slug="closed", name="Closed", open_role="")
     assert client.get("/api/orgs/closed/").status_code == 403
     assert client.get("/o/closed/").status_code == 403

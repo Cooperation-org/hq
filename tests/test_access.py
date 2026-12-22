@@ -18,7 +18,7 @@ def make(name, org=None, role=None):
 
 @pytest.fixture
 def org(db):
-    return Org.objects.create(slug="rtv", name="Raise the Voices")
+    return Org.objects.create(slug="rtv", name="Raise the Voices", open_role="")
 
 
 def test_every_member_reads_everything_a_stranger_reads_nothing(client, org):
