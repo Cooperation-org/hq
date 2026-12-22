@@ -3,6 +3,7 @@ stewards edit the org's statements, principles and goals; a member edits their o
 (holder `person:<sub>`) and what hangs on them (CONTRACT.md section 5)."""
 
 from django.conf import settings
+from django.db.models import Q as models_Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -134,9 +135,25 @@ KINDS = {
 }
 
 
+OPEN_SOURCE = "open to every LinkedTrust sign-in"
+
+
+def join_open(org, user):
+    """An org open to every sign-in makes the person a member the first time they come."""
+    m = Membership.objects.filter(org=org, user=user).first()
+    if m is None and org.open_role:
+        m, _ = Membership.objects.get_or_create(org=org, user=user, defaults={"role": org.open_role, "source_of_truth": OPEN_SOURCE})
+    return m
+
+
+def orgs_for(user):
+    rows = Org.objects.all() if user.is_superuser else Org.objects.filter(models_Q(memberships__user=user) | ~models_Q(open_role=""))
+    return rows.distinct().order_by("name")
+
+
 def membership(request, slug):
     org = get_object_or_404(Org, slug=slug)
-    m = Membership.objects.filter(org=org, user=request.user).first()
+    m = join_open(org, request.user)
     if m is None and not request.user.is_superuser:
         raise PermissionDenied("not a member of this org")
     return org, m
@@ -169,8 +186,11 @@ def may_write(request, m, obj):
 
 class OrgsView(APIView):
     def get(self, request):
-        rows = Membership.objects.filter(user=request.user).select_related("org").order_by("org__name")
-        return Response([{"slug": r.org.slug, "name": r.org.name, "role": r.role} for r in rows])
+        out = []
+        for org in orgs_for(request.user):
+            m = join_open(org, request.user)
+            out.append({"slug": org.slug, "name": org.name, "role": m.role if m else "admin"})
+        return Response(out)
 
 
 class HQView(APIView):
@@ -291,7 +311,7 @@ def page(request, slug):
     if not request.user.is_authenticated:
         return redirect(f"/auth/login/?next={request.path}")
     org = get_object_or_404(Org, slug=slug)
-    if not (request.user.is_superuser or Membership.objects.filter(org=org, user=request.user).exists()):
+    if not (request.user.is_superuser or join_open(org, request.user)):
         return render(request, "api/hq.html", {"org": None}, status=403)
     return render(request, "api/hq.html", {"org": org})
 
@@ -301,8 +321,7 @@ def home(request):
 
     if not request.user.is_authenticated:
         return redirect("/auth/login/?next=/")
-    orgs = Org.objects.all() if request.user.is_superuser else Org.objects.filter(memberships__user=request.user)
-    orgs = list(orgs.order_by("name"))
+    orgs = list(orgs_for(request.user))
     if len(orgs) == 1:
         return redirect(f"/o/{orgs[0].slug}/")
     return render(request, "api/home.html", {"orgs": orgs})

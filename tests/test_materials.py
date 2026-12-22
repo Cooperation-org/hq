@@ -67,3 +67,18 @@ def test_page_needs_sign_in_and_membership(client, org):
     client.force_login(make("m", org, "member"))
     r = client.get("/o/linkedtrust/")
     assert r.status_code == 200 and b"<hq-page" in r.content
+
+
+def test_an_open_org_lets_every_sign_in_in_with_no_other_step(client, org):
+    org.open_role = "steward"
+    org.save()
+    newcomer = make("new")
+    client.force_login(newcomer)
+    assert client.get("/").status_code == 302
+    assert client.get("/o/linkedtrust/").status_code == 200
+    body = client.get("/api/orgs/linkedtrust/").json()
+    assert body["edits_org"] is True
+    assert client.get("/api/orgs/").json() == [{"slug": "linkedtrust", "name": "LinkedTrust", "role": "steward"}]
+    closed = Org.objects.create(slug="closed", name="Closed")
+    assert client.get("/api/orgs/closed/").status_code == 403
+    assert client.get("/o/closed/").status_code == 403

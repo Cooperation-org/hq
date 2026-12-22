@@ -38,6 +38,9 @@ class Org(Sourced):
     context_repo = models.TextField(blank=True, default="")
     # Opens the org's share page (materials marked "link") to anyone who has it. Empty: no share page.
     share_token = models.CharField(max_length=64, blank=True, default="")
+    # Everyone who signs in with LinkedTrust gets this role here, with no other step.
+    # Empty: only people given a membership (by hand or from GovKit).
+    open_role = models.CharField(max_length=7, blank=True, default="", choices=[("member", "member"), ("steward", "steward")])
 
     def __str__(self):
         return self.name
